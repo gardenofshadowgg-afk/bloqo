@@ -15,8 +15,8 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./styles.css" />
-    <script defer src="./game.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=1.1" />
+    <script defer src="./game.js?v=1.1"></script>
     <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
@@ -98,6 +98,18 @@
               <div class="tray-section">
                 <div class="tray-topline"><span>SUAS PEÇAS</span><span id="trayHint">Toque numa peça e depois no tabuleiro</span></div>
                 <div id="pieceTray" class="piece-tray" aria-label="Três peças disponíveis"></div>
+                <section class="piece-tools" aria-label="Ferramentas das peças">
+                  <div class="tools-top"><strong>FERRAMENTAS</strong><span id="toolWallet">0 ★ na carteira</span></div>
+                  <div class="tools-actions">
+                    <button id="rotatePieceBtn" class="tool-button" type="button" disabled><span class="tool-icon" aria-hidden="true">↻</span><span>Girar 90°<small id="rotatePrice">3 grátis</small></span></button>
+                    <button id="swapPieceBtn" class="tool-button" type="button" disabled><span class="tool-icon" aria-hidden="true">⇄</span><span>Trocar peça<small id="swapPrice">1 grátis</small></span></button>
+                  </div>
+                  <p id="toolHint" class="tool-hint">Selecione uma peça para usar as ferramentas.</p>
+                </section>
+                <div id="stuckPanel" class="stuck-panel" hidden>
+                  <p id="stuckMessage" role="status">Tente uma ferramenta para continuar.</p>
+                  <button id="endStuckBtn" type="button">Encerrar partida</button>
+                </div>
               </div>
               <p class="play-footer-hint">✦ Sua Jornada e outros modos estão em <strong>Extras</strong>.</p>
             </section>
@@ -167,11 +179,12 @@
           <li><span class="rule-index">01</span> Selecione uma das três peças coloridas.</li>
           <li><span class="rule-index">02</span> Toque no tabuleiro para encaixá-la — ou arraste a peça até ele.</li>
           <li><span class="rule-index">03</span> Complete linhas ou colunas para limpar blocos e fazer combos.</li>
-          <li><span class="rule-index">04</span> A partida termina quando nenhuma peça disponível couber.</li>
+          <li><span class="rule-index">04</span> Quando nenhuma peça couber, tente girar, trocar ou usar um poder antes de encerrar a partida.</li>
           <li><span class="rule-index">05</span> Carregue o BLOQO POWER para remover um bloco ou mover a última peça colocada.</li>
           <li><span class="rule-index">06</span> Complete linhas para aumentar seu multiplicador de pontos até ×5 nesta partida. Ele não altera a energia do BLOQO POWER.</li>
           <li><span class="rule-index">07</span> No Desafio Diário, alcance a meta em até 20 peças. No Zen, jogue sem perder.</li>
           <li><span class="rule-index">08</span> Abra Jornada para ver missões, estrelas, temas e colecionáveis desbloqueados por pontos.</li>
+          <li><span class="rule-index">09</span> Selecione uma peça e use Girar 90° ou Trocar peça. No Clássico, você tem 3 giros e 1 troca grátis por partida; depois, cada giro custa 1 estrela e cada troca custa 2 estrelas ganhas jogando. No Diário, só valem as ferramentas grátis; no Zen, são livres.</li>
         </ol>
         <button id="startBtn" class="primary-button" type="button">Bora jogar <span aria-hidden="true">→</span></button>
       </section>

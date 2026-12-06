@@ -1,14 +1,17 @@
 
-const CACHE_NAME = "bloqo-offline-v4-2-segunda-chance";
+const CACHE_NAME = "bloqo-offline-v1-1-piece-tools";
 const FILES = [
   "./",
   "./index.html",
   "./game.js",
+  "./game.js?v=1.1",
   "./styles.css",
+  "./styles.css?v=1.1",
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./privacidade.html"
 ];
 
 self.addEventListener("install", (event) => {
@@ -22,7 +25,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("bloqo-offline-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

@@ -259,3 +259,21 @@ button:disabled{cursor:default}
   text-align: center;
   line-height: 1.5;
 }
+
+/* BLOQO 1.1 — ferramentas de peças */
+.piece-tools{margin-top:12px;padding:10px;border:1px solid #455a7c;border-radius:12px;background:#182a47;box-shadow:inset 0 1px 0 #ffffff12}
+.tools-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font:800 10px Outfit,'Nunito',sans-serif;letter-spacing:.08em;color:#c2d1eb}
+.tools-top span{color:#f8cf83;letter-spacing:0;text-align:right}
+.tools-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tool-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:6px;border:1px solid #7398c9;border-radius:10px;color:#eef5ff;background:linear-gradient(145deg,#37557c,#2a4164);font:800 12px Outfit,'Nunito',sans-serif;text-align:left;touch-action:manipulation}
+.tool-button small{display:block;color:#ffe19d;font-size:10px;margin-top:3px;font-weight:700}
+.tool-icon{font:700 25px system-ui,sans-serif;color:#b6d8ff;line-height:1}
+.tool-button:disabled{opacity:.58;border-color:#4b5c7b;background:#243752;cursor:default}
+.tool-button:not(:disabled):active{transform:scale(.97);background:#476b95}
+.tool-button:focus-visible,.stuck-panel button:focus-visible{outline:2px solid #ffe19d;outline-offset:2px}
+.tool-hint{margin:7px 0 0;color:#b4c6e2;text-align:center;font-size:10px;font-weight:700;line-height:1.4}
+.stuck-panel{margin-top:9px;padding:9px 10px;border:1px solid #e2b86b70;border-radius:10px;background:#433b3060;text-align:center}
+.stuck-panel[hidden],.stuck-panel button[hidden]{display:none!important}
+.stuck-panel p{margin:0;color:#ffe2a8;font-size:12px;font-weight:800}
+.stuck-panel button{margin-top:7px;min-height:36px;padding:6px 12px;background:#253650;border:1px solid #7183a2;border-radius:8px;color:#dce8fc;font:800 11px Outfit,'Nunito',sans-serif}
+@media(max-width:350px){.piece-tools{padding:8px}.tool-button{gap:5px;font-size:11px}.tool-icon{font-size:21px}}

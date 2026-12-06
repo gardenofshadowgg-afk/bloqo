@@ -3,6 +3,7 @@
 
   const SIZE = 8;
   const POWER_MAX = 100;
+  const FREE_ROTATIONS = 3, FREE_SWAPS = 1, ROTATION_COST = 1, SWAP_COST = 2;
   // The multiplier affects points only. The BLOQO POWER energy formula stays independent.
   const MULTIPLIER_MILESTONES = [0, 2, 5, 9, 14];
   const COLORS = ['#5f9eff', '#ffbd57', '#ff647e', '#55d3a0', '#ae86fc', '#5ccee9'];
@@ -116,6 +117,7 @@
   let busy = false;
   let gameOver = false;
   let drag = null;
+  let rotationsLeft = FREE_ROTATIONS, swapsLeft = FREE_SWAPS;
   // Gentle one-shot effects are on by default, with a persistent mute option.
   let soundEnabled = (() => {
     try { return localStorage.getItem('bloqo-sound') !== 'off'; }
@@ -300,9 +302,10 @@
     } catch { /* no audio permission: game still works */ }
   }
 
-  function randomPiece() {
+  function randomPiece(exclude = null) {
     // Favor short, easy pieces while still introducing bigger shapes.
-    const pool = score < 500 ? SHAPES.slice(0, 21) : SHAPES;
+    const base = score < 500 ? SHAPES.slice(0, 21) : SHAPES;
+    const pool = exclude ? base.filter(cells => shapeKey(cells) !== shapeKey(exclude.cells)) : base;
     const random = dailyRandom || Math.random;
     const cells = pool[Math.floor(random() * pool.length)].map(([r,c]) => [r,c]);
     return { cells, color: COLORS[Math.floor(random() * COLORS.length)] };
@@ -316,6 +319,71 @@
     return { rows: 1 + Math.max(...piece.cells.map(a => a[0])), cols: 1 + Math.max(...piece.cells.map(a => a[1])) };
   }
 
+  function shapeKey(cells) {
+    return cells.map(([r,c]) => `${r},${c}`).sort().join(';');
+  }
+  function rotatePiece(piece) {
+    const { rows } = shapeBounds(piece);
+    return { ...piece, cells: piece.cells.map(([r,c]) => [c, rows - 1 - r]) };
+  }
+  function canRotate(piece) {
+    return !!piece && shapeKey(piece.cells) !== shapeKey(rotatePiece(piece).cells);
+  }
+  function toolAvailable(tool) {
+    const left = tool === 'rotate' ? rotationsLeft : swapsLeft;
+    const cost = tool === 'rotate' ? ROTATION_COST : SWAP_COST;
+    return gameMode === 'zen' || left > 0 || (gameMode === 'classic' && journey.stars >= cost);
+  }
+  function toolLabel(tool) {
+    const left = tool === 'rotate' ? rotationsLeft : swapsLeft;
+    const cost = tool === 'rotate' ? ROTATION_COST : SWAP_COST;
+    return gameMode === 'zen' ? 'Livre' : left > 0 ? `${left} grátis` : gameMode === 'daily' ? 'Esgotado' : `${cost} ★`;
+  }
+  function updatePieceTools() {
+    const piece = hand?.[selectedSlot];
+    const locked = busy || gameOver || !!powerMode || !!drag;
+    $('rotatePieceBtn').disabled = locked || !canRotate(piece) || !toolAvailable('rotate');
+    $('swapPieceBtn').disabled = locked || !piece || !toolAvailable('swap');
+    $('rotatePrice').textContent = toolLabel('rotate');
+    $('swapPrice').textContent = toolLabel('swap');
+    $('toolWallet').textContent = gameMode === 'classic' ? `${journey.stars} ★ na carteira` : gameMode === 'daily' ? 'Limites iguais para todos' : 'Ferramentas livres';
+    $('toolHint').textContent = powerMode ? 'Desative o poder para usar as ferramentas.' : !piece ? 'Selecione uma peça para usar as ferramentas.' : !canRotate(piece) ? 'Peça simétrica: girar não altera sua forma.' : 'Gire ou troque antes de encaixar.';
+    if (gameOver) $('stuckPanel').hidden = true;
+  }
+  function spendTool(tool) {
+    if (!toolAvailable(tool)) return false;
+    if (gameMode === 'zen') return true;
+    if (tool === 'rotate' && rotationsLeft > 0) { rotationsLeft--; return true; }
+    if (tool === 'swap' && swapsLeft > 0) { swapsLeft--; return true; }
+    const cost = tool === 'rotate' ? ROTATION_COST : SWAP_COST;
+    if (gameMode !== 'classic' || journey.stars < cost) return false;
+    if (!window.confirm(`Usar ${cost} ${cost === 1 ? 'estrela' : 'estrelas'} para ${tool === 'rotate' ? 'girar' : 'trocar'} a peça?`)) return false;
+    journey.stars -= cost;
+    saveJourney();
+    return true;
+  }
+  function usePieceTool(tool) {
+    const piece = hand[selectedSlot];
+    if (busy || gameOver || powerMode || drag || !piece) return;
+    if (tool === 'rotate' && !canRotate(piece)) return;
+    if (!spendTool(tool)) return;
+    hand[selectedSlot] = tool === 'rotate' ? rotatePiece(piece) : randomPiece(piece);
+    hoverCell = null;
+    clearPreview();
+    playSound('enable');
+    finishTurn();
+    if (!gameOver && $('stuckPanel').hidden) showToast(tool === 'rotate' ? 'PEÇA GIRADA 90°' : 'NOVA PEÇA!');
+  }
+  function canRescueByRotation(piece) {
+    if (!canRotate(piece) || !toolAvailable('rotate')) return false;
+    const available = gameMode === 'zen' ? 3 : rotationsLeft + (gameMode === 'classic' ? Math.floor(journey.stars / ROTATION_COST) : 0);
+    let rotated = piece;
+    for (let n = 0; n < Math.min(3, available); n++) {
+      rotated = rotatePiece(rotated);
+      if (anyFit(rotated)) return true;
+    }
+    return false;
+  }
   function makeShape(piece, tileSize) {
     const { rows, cols } = shapeBounds(piece);
     const shape = document.createElement('div');
@@ -468,7 +536,7 @@
         slot.classList.add('used');
         slot.disabled = true;
       } else {
-        slot.disabled = !!powerMode;
+        slot.disabled = !!powerMode || busy || gameOver;
         const { cols, rows } = shapeBounds(piece);
         const tile = Math.max(12, Math.min(24, Math.floor((slotWidth - 20 - (cols - 1) * 2) / cols), Math.floor((85 - (rows - 1) * 2) / rows)));
         slot.appendChild(makeShape(piece, tile));
@@ -480,6 +548,7 @@
       trayEl.appendChild(slot);
     });
     hintEl.textContent = powerMode ? 'Use o poder no tabuleiro' : selectedSlot < 0 ? 'Toque numa peça e depois no tabuleiro' : 'Agora toque onde deseja encaixar';
+    updatePieceTools();
   }
 
   function selectPiece(index) {
@@ -588,6 +657,7 @@
     }
     if (rows.length || cols.length) {
       busy = true;
+      updatePieceTools();
       const epoch = gameEpoch;
       combo++;
       const total = rows.length + cols.length;
@@ -632,6 +702,7 @@
 
   function finishTurn() {
     if (gameOver) return;
+    $('stuckPanel').hidden = true;
     if (hand.every(piece => piece === null)) hand = makeHand();
     renderBoard();
     renderHand();
@@ -647,10 +718,14 @@
       return;
     }
     if (!hand.some(piece => piece && anyFit(piece))) {
-      if (gameMode === 'zen') {
+      const rotationPossible = hand.some(piece => piece && canRescueByRotation(piece));
+      if (gameMode === 'zen' && !rotationPossible) {
         // A calm, endless mode: create breathing room without changing a record.
         board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
         hand = makeHand();
+        selectedSlot = -1;
+        hoverCell = null;
+        clearPreview();
         lastPlaced = null;
         powerMode = null;
         energy = 0;
@@ -661,8 +736,11 @@
         showToast('ZEN · TABULEIRO RENOVADO 🌿');
         return;
       }
-      if (energy >= POWER_MAX && (board.some(row => row.some(Boolean)) || canMoveLast())) {
-        showToast('Use um poder para continuar!');
+      const powerPossible = energy >= POWER_MAX && (board.some(row => row.some(Boolean)) || canMoveLast());
+      if (rotationPossible || toolAvailable('swap') || powerPossible) {
+        $('stuckPanel').hidden = false;
+        $('stuckMessage').textContent = rotationPossible ? 'Uma rotação pode abrir espaço!' : toolAvailable('swap') ? 'Tente trocar uma peça para continuar.' : 'Use o BLOQO POWER para abrir espaço.';
+        $('endStuckBtn').hidden = gameMode === 'zen';
         return;
       }
       endGame(false);
@@ -688,6 +766,7 @@
     if (gameOver) return;
     gameOver = true;
     busy = true;
+    renderHand();
     if (gameMode === 'classic' && score > 0) {
       // O ranking so se torna definitivo se o jogador nao usar a segunda chance.
       rankingsBeforeEnd = journey.rankings.map(entry => ({ ...entry }));
@@ -889,6 +968,9 @@
 
   function newGame() {
     gameEpoch++;
+    rotationsLeft = FREE_ROTATIONS;
+    swapsLeft = FREE_SWAPS;
+    $('stuckPanel').hidden = true;
     continuedThisGame = false;
     rewardAdPending = false;
     rankingsBeforeEnd = null;
@@ -937,7 +1019,7 @@
   }
 
   function startDrag(e, index) {
-    if (!e.isPrimary || busy || gameOver) return;
+    if (!e.isPrimary || busy || gameOver || powerMode || drag) return;
     // Remember which colored square the player actually grabbed. The same
     // square will remain under their finger when the piece reaches the board.
     const piece = hand[index];
@@ -957,6 +1039,7 @@
       index, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
       grabRow: grabbed[0], grabCol: grabbed[1], dragging: false
     };
+    updatePieceTools();
   }
 
   function handlePointerMove(e) {
@@ -1002,7 +1085,9 @@
     ghostEl.classList.remove('visible');
     if (current.dragging) {
       const cell = cellUnderPointer(e.clientX, e.clientY);
-      if (cell) placePiece(current.index, cell.r - current.grabRow, cell.c - current.grabCol);
+      if (cell) {
+        if (!placePiece(current.index, cell.r - current.grabRow, cell.c - current.grabCol)) selectPiece(current.index);
+      }
       else selectPiece(current.index);
     } else {
       selectPiece(current.index);
@@ -1039,6 +1124,7 @@
       drag = null;
       ghostEl.classList.remove('visible');
       clearPreview();
+      updatePieceTools();
     }
   });
 
@@ -1050,6 +1136,11 @@
   $('helpModal').addEventListener('click', e => { if (e.target.id === 'helpModal') hideHelp(); });
   $('againBtn').addEventListener('click', newGame);
   $('rewardContinueBtn').addEventListener('click', requestRewardContinue);
+  $('rotatePieceBtn').addEventListener('click', () => usePieceTool('rotate'));
+  $('swapPieceBtn').addEventListener('click', () => usePieceTool('swap'));
+  $('endStuckBtn').addEventListener('click', () => {
+    if (!busy && !gameOver && gameMode !== 'zen' && !hand.some(piece => piece && anyFit(piece))) endGame(false);
+  });
   function setScreen(next) {
     activeScreen = next === 'extras' ? 'extras' : 'play';
     const playing = activeScreen === 'play';
@@ -1120,6 +1211,7 @@
     journey.theme = theme.id;
     applyTheme();
     renderJourney();
+    if (!busy && !gameOver) finishTurn();
   });
   $('restartBtn').addEventListener('click', () => {
     if (!gameOver && score > 0 && !window.confirm('Quer recomeçar? Sua pontuação atual será perdida.')) return;
